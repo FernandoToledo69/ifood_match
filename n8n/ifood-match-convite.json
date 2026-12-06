@@ -1,0 +1,570 @@
+{
+  "name": "iFood Match — Convite por e-mail",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## iFood Match — convite por e-mail\n\n1. Edite **Configuração** (base_email, app_url, only_session).\n2. Selecione as credenciais em **Supabase: novo convite** (Header Auth) e nos nós de e-mail (SMTP).\n3. Ative o workflow e copie a **Production URL** do webhook.\n4. No Supabase: Database → Webhooks → evento INSERT em `demo_invites`, POST para essa URL, com o mesmo header secreto.\n\nO cálculo do Match continua na API do app (`/api/match`). O n8n orquestra e-mails e respostas.",
+        "height": 300,
+        "width": 420
+      },
+      "id": "7ef281f6-6843-4527-ad68-a4258cd86a5c",
+      "name": "Leia-me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ifood-match-convite",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "8aa7cd19-bc2d-4da9-8f54-53eee71cc1e3",
+      "name": "Supabase: novo convite",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        0
+      ],
+      "webhookId": "39d1ad22-a2e5-4c34-b26d-ead94745cd03",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Segredo webhook Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "20d45543-f470-441a-911a-cb7d382a228b",
+              "name": "base_email",
+              "value": "seuemail@gmail.com",
+              "type": "string"
+            },
+            {
+              "id": "ecfbd1a6-3679-4b65-b401-eb0e0c438588",
+              "name": "app_url",
+              "value": "https://ifood-match.vercel.app",
+              "type": "string"
+            },
+            {
+              "id": "77c2ba89-6adb-429c-b00e-d57c19f324eb",
+              "name": "only_session",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d0026c95-0c1a-4cf7-a988-d94d1bc45bbe",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        20,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Configuração').first().json;\nconst evt = $('Supabase: novo convite').first().json.body ?? {};\nconst row = evt.record ?? {};\nconst onlySession = (cfg.only_session ?? '').trim();\nif (evt.type !== 'INSERT' || evt.table !== 'demo_invites' || row.status !== 'pending') return [];\nif (onlySession && row.session_id !== onlySession) return [];\nreturn [{ json: {\n  invite_id: row.id,\n  session: row.session_id,\n  from_id: row.from_user,\n  to_id: row.to_user,\n  app_url: cfg.app_url.replace(/\\/$/, ''),\n} }];"
+      },
+      "id": "de5c4915-257a-4a1a-837c-928f19737179",
+      "name": "Filtrar convite",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.app_url }}/api/match",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "session",
+              "value": "={{ $json.session }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Match-Demo",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "e59c6362-fec2-4c30-b2f8-69ad10aba99d",
+      "name": "Ler dados no app",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Configuração').first().json;\nconst base = $('Filtrar convite').first().json;\nconst res = $input.first().json;\nif (res.statusCode !== 200) throw new Error(`API do app respondeu ${res.statusCode}: ${JSON.stringify(res.body)}`);\nconst db = res.body;\nconst invite = db.invites.find((i) => i.id === base.invite_id);\nif (!invite || invite.status !== 'pending') return [];\nconst user = (id) => db.users.find((u) => u.id === id);\nconst [local, domain] = cfg.base_email.split('@');\nconst inbox = (id) => `${local}+${id}@${domain}`;\nconst sep = $execution.resumeUrl.includes('?') ? '&' : '?';\nconst from = user(base.from_id);\nconst to = user(base.to_id);\nreturn [{ json: {\n  ...base,\n  from_name: from.name,\n  to_name: to.name,\n  to_identifier: to.identifier,\n  from_inbox: inbox(base.from_id),\n  to_inbox: inbox(base.to_id),\n  sender: `iFood Match Demo <${cfg.base_email}>`,\n  accept_url: `${$execution.resumeUrl}${sep}decision=accepted`,\n  reject_url: `${$execution.resumeUrl}${sep}decision=rejected`,\n  app_link: `${base.app_url}/?demo=${base.session}#match`,\n} }];"
+      },
+      "id": "4191459b-adce-4a12-912f-1e15896682ac",
+      "name": "Preparar convite",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.sender }}",
+        "toEmail": "={{ $json.to_inbox }}",
+        "subject": "={{ $json.from_name }} convidou você para um iFood Match!",
+        "emailFormat": "html",
+        "html": "=<div style=\"font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#3e3e3e\">\n  <h2 style=\"color:#ea1d2c\">iFood Match</h2>\n  <p>Olá, {{ $json.to_name }}!</p>\n  <p><strong>{{ $json.from_name }} convidou você para um iFood Match!</strong></p>\n  <p>Que tal descobrir quais restaurantes combinam com o gosto de vocês?</p>\n  <p>\n    <a href=\"{{ $json.accept_url }}\" style=\"background:#ea1d2c;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none\">Aceitar convite</a>\n    &nbsp;\n    <a href=\"{{ $json.reject_url }}\" style=\"color:#ea1d2c;padding:12px 20px;text-decoration:none\">Recusar convite</a>\n  </p>\n  <p style=\"font-size:12px;color:#999\">Simulado para {{ $json.to_identifier }}. O link vale por 24 horas. Protótipo demonstrativo — dados fictícios.</p>\n</div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "6f4e0056-c4c6-42f7-81a8-ed2e988e6d31",
+      "name": "E-mail de convite",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        900,
+        0
+      ],
+      "credentials": {
+        "smtp": {
+          "name": "Gmail iFood Match"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "GET",
+        "responseMode": "responseNode",
+        "limitWait": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 24,
+        "resumeUnit": "hours",
+        "options": {}
+      },
+      "id": "4dfd3d25-bcca-4411-b0a3-7d515d7759f9",
+      "name": "Aguardar clique",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "webhookId": "ebab9442-9131-47fe-8531-ba748f82a1f9"
+    },
+    {
+      "parameters": {
+        "jsCode": "const invite = $('Preparar convite').first().json;\nconst decision = $input.first().json.query?.decision;\nreturn [{ json: {\n  ...invite,\n  decision: ['accepted', 'rejected'].includes(decision) ? decision : 'timeout',\n} }];"
+      },
+      "id": "05353fc5-74e2-4d33-9bd7-1724ccf704eb",
+      "name": "Ler decisão",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.decision === 'timeout' ? 1 : 0 }}"
+      },
+      "id": "2ab026cd-387d-4b08-a7f2-6561a9493e28",
+      "name": "Clicou ou expirou?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1560,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.app_url }}/api/match",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Match-Demo",
+              "value": "1"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'respond', session: $json.session, inviteId: $json.invite_id, actor: $json.to_id, status: $json.decision }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "99129888-a1c9-4d28-b325-29c5a3563a5f",
+      "name": "Registrar resposta no app",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        -100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "82c69bf2-3ee7-4dc1-a320-3da38fe155fc",
+      "name": "Convite expirou",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const inv = $('Ler decisão').first().json;\nconst res = $input.first().json;\nconst money = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });\nconst page = (title, text) => `<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${title}</title></head>\n<body style=\"margin:0;font-family:Arial,sans-serif;background:#fff7f7;color:#3e3e3e\"><main style=\"max-width:480px;margin:48px auto;padding:32px;background:#fff;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,.06)\">\n<p style=\"color:#ea1d2c;font-weight:700;margin:0 0 8px\">iFood Match</p><h1 style=\"font-size:24px;margin:0 0 12px\">${title}</h1><p style=\"line-height:1.5\">${text}</p>\n<a href=\"${inv.app_link}\" style=\"display:inline-block;margin-top:16px;background:#ea1d2c;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:700\">Abrir no app</a>\n<p style=\"font-size:12px;color:#999;margin-top:24px\">Protótipo demonstrativo — dados fictícios.</p></main></body></html>`;\n\nif (res.statusCode !== 200) {\n  const reason = res.body?.error ?? `HTTP ${res.statusCode}`;\n  return [{ json: { ...inv, kind: 'conflict', page_html: page('Este convite já foi respondido', `Nada foi alterado. Motivo informado pelo app: ${reason}`) } }];\n}\n\nif (inv.decision === 'rejected') {\n  return [{ json: { ...inv, kind: 'rejected', page_html: page('Convite recusado', `Avisamos ${inv.from_name} por e-mail. Vocês podem tentar um novo Match quando quiserem.`) } }];\n}\n\nconst db = res.body.database;\nconst match = db.matches.find((m) => m.inviteId === inv.invite_id);\nconst recs = db.recommendations\n  .filter((r) => r.matchId === match.id)\n  .sort((a, b) => b.score - a.score)\n  .map((r) => ({ ...r, restaurant: db.restaurants.find((x) => x.id === r.restaurantId) }));\nconst list = recs.map((r) => `<li style=\"margin:0 0 12px\"><strong>${r.restaurant.name}</strong> · ${r.restaurant.category} · ★ ${r.restaurant.rating.toFixed(1)} · ${money(r.restaurant.price)} por pessoa<br><span style=\"color:#717171\">${r.reason}</span></li>`).join('');\nconst result_html = `<div style=\"font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#3e3e3e\">\n<h2 style=\"color:#ea1d2c;margin-bottom:4px\">iFood Match</h2>\n<p style=\"font-size:18px;margin-top:0\">${inv.from_name} e ${inv.to_name}: <strong style=\"color:#ea1d2c\">${match.compatibility}% de compatibilidade gastronômica</strong></p>\n<p>Similaridade ${match.similarity}% · Afinidade mínima ${match.mutualPreference}% · Qualidade ${match.restaurantQuality}%</p>\n<h3>Restaurantes recomendados para vocês</h3><ol style=\"padding-left:20px\">${list}</ol>\n<p><a href=\"${inv.app_link}\" style=\"background:#ea1d2c;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none\">Ver resultado no app</a></p>\n<p style=\"font-size:12px;color:#999\">Calculado pelo algoritmo ${match.algorithmVersion}. Protótipo demonstrativo — dados fictícios.</p></div>`;\nreturn [{ json: {\n  ...inv,\n  kind: 'accepted',\n  compatibility: match.compatibility,\n  result_html,\n  page_html: page(`${match.compatibility}% de compatibilidade!`, `Convite aceito. O resultado de ${inv.from_name} e ${inv.to_name} já está no app e foi enviado por e-mail aos dois.`),\n} }];"
+      },
+      "id": "54206252-07bc-45db-8752-4daa219552c1",
+      "name": "Montar resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.page_html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "0d84bf08-4152-491f-8b0e-31c672e51297",
+      "name": "Página de confirmação",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2220,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 3,
+        "output": "={{ { accepted: 0, rejected: 1 }[$json.kind] ?? 2 }}"
+      },
+      "id": "5f2ba938-4870-4710-b1af-5d64ea995cbf",
+      "name": "Qual e-mail enviar?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2440,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nreturn [\n  { json: { ...r, recipient: r.from_inbox } },\n  { json: { ...r, recipient: r.to_inbox } },\n];"
+      },
+      "id": "b810976a-493f-4014-8c2c-e63ea7a9fe0c",
+      "name": "Os dois participantes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2660,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.sender }}",
+        "toEmail": "={{ $json.recipient }}",
+        "subject": "=Vocês têm {{ $json.compatibility }}% de compatibilidade gastronômica",
+        "emailFormat": "html",
+        "html": "={{ $json.result_html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c4ad91ef-53cd-4b5d-ac72-4419c2613cd9",
+      "name": "E-mail de resultado",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2880,
+        -260
+      ],
+      "credentials": {
+        "smtp": {
+          "name": "Gmail iFood Match"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.sender }}",
+        "toEmail": "={{ $json.from_inbox }}",
+        "subject": "={{ $json.to_name }} recusou o convite do iFood Match",
+        "emailFormat": "html",
+        "html": "=<div style=\"font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#3e3e3e\">\n  <h2 style=\"color:#ea1d2c\">iFood Match</h2>\n  <p>Olá, {{ $json.from_name }}.</p>\n  <p>{{ $json.to_name }} recusou o convite desta vez. Que tal tentar de novo em outro momento?</p>\n  <p><a href=\"{{ $json.app_link }}\" style=\"color:#ea1d2c\">Abrir o iFood Match</a></p>\n  <p style=\"font-size:12px;color:#999\">Protótipo demonstrativo — dados fictícios.</p>\n</div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "56113f37-667a-4891-9f41-8ab04495f648",
+      "name": "E-mail de recusa",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2660,
+        -60
+      ],
+      "credentials": {
+        "smtp": {
+          "name": "Gmail iFood Match"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "0fa2db05-577b-4abf-9b66-db5a04b6d589",
+      "name": "Já respondido no app",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2660,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Supabase: novo convite": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Filtrar convite",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtrar convite": {
+      "main": [
+        [
+          {
+            "node": "Ler dados no app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler dados no app": {
+      "main": [
+        [
+          {
+            "node": "Preparar convite",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar convite": {
+      "main": [
+        [
+          {
+            "node": "E-mail de convite",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "E-mail de convite": {
+      "main": [
+        [
+          {
+            "node": "Aguardar clique",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aguardar clique": {
+      "main": [
+        [
+          {
+            "node": "Ler decisão",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler decisão": {
+      "main": [
+        [
+          {
+            "node": "Clicou ou expirou?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clicou ou expirou?": {
+      "main": [
+        [
+          {
+            "node": "Registrar resposta no app",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Convite expirou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar resposta no app": {
+      "main": [
+        [
+          {
+            "node": "Montar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar resultado": {
+      "main": [
+        [
+          {
+            "node": "Página de confirmação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Página de confirmação": {
+      "main": [
+        [
+          {
+            "node": "Qual e-mail enviar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qual e-mail enviar?": {
+      "main": [
+        [
+          {
+            "node": "Os dois participantes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "E-mail de recusa",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Já respondido no app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Os dois participantes": {
+      "main": [
+        [
+          {
+            "node": "E-mail de resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

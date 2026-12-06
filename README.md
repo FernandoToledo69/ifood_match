@@ -72,6 +72,10 @@ Cada navegador recebe uma sessão aleatória, salva em `localStorage`. Assim, ca
 
 O botão **E-mail**, na barra do Match, abre a caixa de entrada do perfil em uso, com contador de não lidos. Convites, resultados, recusas e cancelamentos aparecem como e-mails derivados dos dados salvos. Os botões **Aceitar convite** e **Recusar convite** do e-mail executam as mesmas ações reais do app. Nenhum e-mail é enviado.
 
+### Automação opcional com n8n
+
+`n8n/ifood-match-convite.json` é um workflow importável. Um Database Webhook do Supabase (INSERT em `demo_invites`) aciona o n8n, que envia o convite por e-mail com links de aceite e recusa, aguarda o clique por até 24 horas e registra a resposta na API publicada (`/api/match`). O cálculo continua na API. No aceite, os dois participantes recebem o resultado por e-mail; na recusa, o remetente é avisado. Os endereços fictícios viram aliases do Gmail (`seuemail+marina@gmail.com`). O n8n precisa ser acessível pela Internet, como no n8n Cloud, para que os links do e-mail funcionem.
+
 ### Publicar na Vercel
 
 1. Importe o projeto na Vercel. `vercel.json` já define Vite, `npm run build` e a pasta `dist`.
