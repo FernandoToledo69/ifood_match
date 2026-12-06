@@ -408,6 +408,27 @@ describe('protótipo gastronômico', () => {
     ).toBeVisible()
   })
 
+  it('mostra carregamento para quem enviou quando o outro aceita', async () => {
+    const peer = createLocalMatchRepository()
+    const invitation = await peer.sendInvite('lucas', 'marina')
+    openRoute('match')
+    vi.useFakeTimers()
+    await act(async () => {
+      await peer.respond(invitation.id, 'marina', 'accepted')
+    })
+    expect(
+      screen.getByRole('heading', {
+        name: 'Marina aceitou! Analisando os gostos de vocês...',
+      }),
+    ).toBeVisible()
+    act(() => vi.advanceTimersByTime(5000))
+    expect(
+      screen.getByRole('img', {
+        name: '64% de compatibilidade gastronômica simulada',
+      }),
+    ).toBeVisible()
+  })
+
   it('recebe notificações e atualizações automáticas fora da página Match', async () => {
     const user = userEvent.setup()
     openRoute('inicio')

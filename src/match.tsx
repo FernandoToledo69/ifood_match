@@ -214,6 +214,35 @@ export function MatchExperience({
     }
   }, [stage, active, received])
 
+  // Quem enviou o convite também vê a análise quando a resposta chega pelo polling.
+  const sentStatuses = useRef<{
+    user: MatchUserId
+    statuses: Map<string, MatchInvite['status']>
+  } | null>(null)
+  useEffect(() => {
+    if (!data) return
+    const sent = data.invites.filter((i) => i.from === currentUser)
+    const previous =
+      sentStatuses.current?.user === currentUser
+        ? sentStatuses.current.statuses
+        : null
+    sentStatuses.current = {
+      user: currentUser,
+      statuses: new Map(sent.map((i) => [i.id, i.status])),
+    }
+    if (!previous) return
+    const answered = sent.find(
+      (i) =>
+        previous.get(i.id) === 'pending' &&
+        (i.status === 'accepted' || i.status === 'rejected'),
+    )
+    if (answered) {
+      setSelectedInviteId(answered.id)
+      setDraft('auto')
+      setAnalyzingId(answered.id)
+    }
+  }, [data, currentUser])
+
   useEffect(() => {
     if (!analyzingId) return
     const delay = 3000 + Math.floor(Math.random() * 2001)
@@ -687,14 +716,22 @@ export function MatchExperience({
             <SparkleIcon size={33} />
           </div>
           <h1 ref={heading} tabIndex={-1} aria-live="polite">
-            {invite?.status === 'rejected'
-              ? 'Registrando sua resposta...'
-              : 'Estamos analisando os gostos de vocês...'}
+            {invite?.from === currentUser
+              ? invite.status === 'rejected'
+                ? `${pair.second.name} respondeu ao convite...`
+                : `${pair.second.name} aceitou! Analisando os gostos de vocês...`
+              : invite?.status === 'rejected'
+                ? 'Registrando sua resposta...'
+                : 'Estamos analisando os gostos de vocês...'}
           </h1>
           <p>
-            {invite?.status === 'rejected'
-              ? `A recusa foi salva e ${pair.first.name} será avisado.`
-              : 'Compatibilidade calculada com preferências e avaliações fictícias. O aceite já foi salvo.'}
+            {invite?.from === currentUser
+              ? invite.status === 'rejected'
+                ? 'Atualizando o status do seu convite.'
+                : 'Compatibilidade calculada com preferências e avaliações fictícias.'
+              : invite?.status === 'rejected'
+                ? `A recusa foi salva e ${pair.first.name} será avisado.`
+                : 'Compatibilidade calculada com preferências e avaliações fictícias. O aceite já foi salvo.'}
           </p>
           <div className="match-loading-cards" aria-hidden="true">
             <span />
