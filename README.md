@@ -1,0 +1,109 @@
+# Comer Fora: conceito independente
+
+Protótipo web mobile-first inspirado na organização de aplicativos brasileiros de delivery. Desenvolvido como conceito para demonstração, sem vínculo oficial com o iFood.
+
+## Executar
+
+Requer uma versão LTS compatível do Node.js (20 ou 22+) e npm.
+
+```powershell
+npm install
+npm run dev
+```
+
+Abra o endereço informado pelo Vite. Para gerar a versão de produção: `npm run build`. Para executar os testes: `npm test`.
+
+## Escopo
+
+- Início com categorias, recomendações e acesso ao Comer Fora.
+- Comer Fora com pesquisa, filtros gastronômicos, preço e avaliação.
+- iFood Match com apresentação, busca de pessoa, troca entre Lucas e Marina, envio e resposta a convites, análise animada e recomendações gastronômicas.
+- Busca por nome ou categoria, favoritos durante a visita, detalhes de restaurantes e reservas explicitamente simuladas.
+- Perfil e pedidos em diálogos, sem autenticação, checkout, pagamentos, delivery real ou integrações externas.
+
+Todos os restaurantes, preços, avaliações, endereços, perfil e datas são fictícios. Mudar a localização altera apenas o endereço ilustrativo do cabeçalho, não a lista de restaurantes.
+
+## Demonstrar o iFood Match
+
+Abra Comer Fora e selecione **Experimentar iFood Match**. O perfil inicial é Lucas. Clique em **Criar um Match**, busque Marina pelo nome ou por `marina@ifoodmatch.demo`, selecione o perfil e envie o convite. Use **Ver convite como Marina** ou o seletor **Perfil em uso** para aceitar ou recusar. Também é possível iniciar como Marina e convidar Lucas (`lucas@ifoodmatch.demo`).
+
+O envio salva `pending` e notifica automaticamente o perfil destinatário, inclusive fora da página Match e em outra aba da mesma origem. Somente o destinatário pode salvar `accepted` ou `rejected`; o remetente pode salvar `cancelled`. O aceite salva convite, match e recomendações juntos, antes da animação de 1,8 segundo. **Ver resultado agora** apenas abre o resultado já salvo, sem reverter o aceite. Os dois participantes acessam o mesmo resultado e o histórico de convites.
+
+### Preferências e cálculo determinístico
+
+| Categoria   | Lucas | Marina |
+| ----------- | ----: | -----: |
+| Italiana    |     5 |      5 |
+| Japonesa    |     4 |      2 |
+| Hambúrguer  |     3 |      5 |
+| Nordestina  |     5 |      4 |
+| Vegetariana |     2 |      5 |
+
+As notas são fictícias, de 1 a 5. O algoritmo `preferences-v1` usa:
+
+- Similaridade: `100 × (1 − soma das diferenças absolutas / 20)`, com peso de 70%.
+- Afinidade mínima: `100 × soma dos menores valores por categoria / 25`, com peso de 20%.
+- Qualidade dos restaurantes elegíveis: avaliação média dividida por 5, em porcentagem, com peso de 10%.
+
+O resultado é arredondado e limitado a 0–100. Para esta matriz: similaridade 60%, afinidade 64%, avaliações 96%, resultado **64%**. Apenas categorias avaliadas com pelo menos 3/5 pelos dois são elegíveis: Italiana, Nordestina e Hambúrguer. Sem restaurantes elegíveis, o resultado é zero e nenhuma recomendação é inventada.
+
+O ranking de cada restaurante usa 60% da preferência mínima, 25% da preferência média e 15% da avaliação, normalizadas para 0–100. Empates são ordenados pelo identificador. Cada recomendação salva a explicação com as notas de Lucas e Marina e a avaliação fictícia do restaurante. La Pasta, Casa Nordestina e Burger House ocupam as três posições neste conjunto.
+
+### Persistência local e Supabase
+
+As entidades são normalizadas em usuários, preferências, restaurantes, convites, matches e recomendações. Zod valida snapshots locais e respostas da API. Falhas de armazenamento ou dados corrompidos são exibidas; não são convertidas em sucesso. **Restaurar dados fictícios** limpa somente os dados desta demonstração, por ação explícita.
+
+`BroadcastChannel` e eventos `storage` sincronizam abas da mesma origem sem recarga. Web Locks serializam gravações entre abas nos navegadores que oferecem essa API. Sem Web Locks, evite gravações simultâneas de múltiplas abas; o uso em uma aba e as notificações continuam disponíveis. O modo local não sincroniza computadores diferentes.
+
+Por padrão, `VITE_MATCH_PROVIDER=local` e nenhum backend é necessário. Para configurar Supabase:
+
+1. Use um projeto Supabase dedicado exclusivamente aos dados fictícios.
+2. No SQL Editor, cole e execute o **conteúdo** de `supabase/match-demo.sql` e, em seguida, o de `supabase/match-demo-sessions.sql`. O segundo script isola convites, matches e recomendações por sessão de demonstração. Ele apaga os convites de teste anteriores.
+3. Copie `.env.example` para `.env` e preencha `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`. Nunca use prefixo `VITE_` para credenciais.
+4. Defina `VITE_MATCH_PROVIDER=supabase` e execute `npm run dev`. O próprio Vite atende `/api/match` em desenvolvimento, com o mesmo handler da produção.
+
+O navegador consulta `/api/match` a cada 2,5 segundos (pausa com a aba oculta e atualiza ao voltar), sem SDK Supabase ou chaves. O servidor calcula os resultados com o mesmo módulo puro usado localmente. RLS nega acesso direto aos papéis `anon` e `authenticated`; as RPCs estão restritas à `service_role`. O modo remoto não muda silenciosamente para dados locais quando falha.
+
+### Sessões de demonstração
+
+Cada navegador recebe uma sessão aleatória, salva em `localStorage`. Assim, cada avaliador vê apenas os próprios convites. **Abrir em outro dispositivo** copia um link com `?demo=<sessão>`, para usar Lucas em um aparelho e Marina em outro. **Reiniciar demonstração** apaga somente os dados da sessão atual. Cada sessão aceita até 50 convites, e sessões sem uso por 7 dias são removidas.
+
+### Caixa de entrada simulada
+
+O botão **E-mail**, na barra do Match, abre a caixa de entrada do perfil em uso, com contador de não lidos. Convites, resultados, recusas e cancelamentos aparecem como e-mails derivados dos dados salvos. Os botões **Aceitar convite** e **Recusar convite** do e-mail executam as mesmas ações reais do app. Nenhum e-mail é enviado.
+
+### Publicar na Vercel
+
+1. Importe o projeto na Vercel. `vercel.json` já define Vite, `npm run build` e a pasta `dist`.
+2. Em **Settings → Environment Variables**, cadastre `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `VITE_MATCH_PROVIDER=supabase`.
+3. Faça o deploy. A função `api/match.ts` usa `server/match-handler.ts`; a chave fica somente no servidor.
+
+A API aceita apenas Lucas e Marina fictícios, exige o cabeçalho `X-Match-Demo` e recusa outras origens. Não use dados reais. Uma implantação real exige autenticação e autorização dos participantes.
+
+Os cards permitem ver detalhes, salvar favoritos por perfil durante a visita e simular reservas. No modo local, convites, matches e recomendações ficam em `localStorage`, na chave `ifood-match-demo-v1`. Perfis são alternados por aba, sem autenticação. Não há envio real de e-mails nem reservas reais. O foco é exclusivamente gastronômico.
+
+## Organização
+
+`src/components.tsx` reúne componentes visuais compartilhados; `src/pages.tsx`, as páginas; `src/data.ts`, os dados fictícios; `src/App.tsx`, a navegação e os estados. As rotas utilizam fragmentos de URL para funcionar sem configuração adicional de servidor.
+
+`src/match.tsx` e `src/match.css` implementam a experiência Match; `src/match-data.ts` contém os dados fictícios; `src/match-model.ts`, validação e cálculo; `src/match-repository.ts`, persistência local, sessão e polling HTTP; `src/match-inbox.tsx`, a caixa de entrada simulada. `server/match-handler.ts` contém a integração Supabase exclusivamente no backend, publicada por `api/match.ts`.
+
+As fotografias ilustrativas estão em `public/images`. Não representam os estabelecimentos fictícios. As seguintes fotografias são do Unsplash:
+
+- Hambúrguer: https://images.unsplash.com/photo-1568901346375-23c9450c58cd
+- Pizza: https://images.unsplash.com/photo-1513104890138-7c749659a591
+- Sushi: https://images.unsplash.com/photo-1579871494447-9811cf80d66c
+- Salada: https://images.unsplash.com/photo-1512621776951-a57141f2eefd
+- Doces: https://images.unsplash.com/photo-1551024506-0bccd828d307
+- Restaurante: https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
+- Bistrô: https://images.unsplash.com/photo-1414235077428-338989a2e8c0
+- Ambiente: https://images.unsplash.com/photo-1559339352-11d035aa65de
+- Massas: https://images.unsplash.com/photo-1551183053-bf91a1d81141
+- Avatar ilustrativo de Lucas: https://images.unsplash.com/photo-1500648767791-00dcc994a43e
+- Avatar ilustrativo de Marina: https://images.unsplash.com/photo-1494790108377-be9c29b29330
+
+`public/images/match-meal.svg`: [Eating Together, unDraw](https://undraw.co/illustration/eating-together_mr7m), utilizada sob a [licença unDraw](https://undraw.co/license), que permite uso e adaptação em projetos pessoais e comerciais. Cor de destaque adaptada para o vermelho do protótipo.
+
+`public/images/feijoada.jpg`: **Foto: gildemax**, [Feijoada 2008.JPG](https://commons.wikimedia.org/wiki/File:Feijoada_2008.JPG), licenciada sob [CC BY-SA 2.0 DE](https://creativecommons.org/licenses/by-sa/2.0/de/deed.pt). Miniatura redimensionada, exibida com recorte via CSS. A imagem e seus recortes permanecem sob essa licença; o crédito também está no rodapé da aplicação.
+
+Tipografia DM Sans, distribuída pelo pacote `@fontsource/dm-sans` sob licença OFL. Ícones Phosphor.
