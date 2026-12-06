@@ -27,7 +27,7 @@ Todos os restaurantes, preços, avaliações, endereços, perfil e datas são fi
 
 Abra Comer Fora e selecione **Experimentar iFood Match**. O perfil inicial é Lucas. Clique em **Criar um Match**, busque Marina pelo nome ou por `marina@ifoodmatch.demo`, selecione o perfil e envie o convite. Use **Ver convite como Marina** ou o seletor **Perfil em uso** para aceitar ou recusar. Também é possível iniciar como Marina e convidar Lucas (`lucas@ifoodmatch.demo`).
 
-O envio salva `pending` e notifica automaticamente o perfil destinatário, inclusive fora da página Match e em outra aba da mesma origem. Somente o destinatário pode salvar `accepted` ou `rejected`; o remetente pode salvar `cancelled`. O aceite salva convite, match e recomendações juntos, antes da animação de 1,8 segundo. **Ver resultado agora** apenas abre o resultado já salvo, sem reverter o aceite. Os dois participantes acessam o mesmo resultado e o histórico de convites.
+O envio salva `pending` e notifica automaticamente o perfil destinatário, inclusive fora da página Match e em outra aba da mesma origem. Somente o destinatário pode salvar `accepted` ou `rejected`; o remetente pode salvar `cancelled`. O aceite salva convite, match e recomendações juntos, antes da animação de 3 a 5 segundos; a recusa também mostra esse carregamento antes do aviso. **Ver resultado agora** apenas abre o resultado já salvo, sem reverter o aceite. Os dois participantes acessam o mesmo resultado e o histórico de convites.
 
 ### Preferências e cálculo determinístico
 
@@ -74,7 +74,7 @@ O botão **E-mail**, na barra do Match, abre a caixa de entrada do perfil em uso
 
 ### Automação opcional com n8n
 
-`n8n/ifood-match-convite.json` é um workflow importável. Um Database Webhook do Supabase (INSERT em `demo_invites`) aciona o n8n, que envia o convite por e-mail com links de aceite e recusa, aguarda o clique por até 24 horas e registra a resposta na API publicada (`/api/match`). O cálculo continua na API. No aceite, os dois participantes recebem o resultado por e-mail; na recusa, o remetente é avisado. Os endereços fictícios viram aliases do Gmail (`seuemail+marina@gmail.com`). O n8n precisa ser acessível pela Internet, como no n8n Cloud, para que os links do e-mail funcionem.
+`n8n/ifood-match-convite.json` é um workflow importável. Um Database Webhook do Supabase (INSERT em `demo_invites`) aciona o n8n, que envia o convite por e-mail com links de aceite e recusa, aguarda o clique por até 24 horas, registra a resposta na API publicada (`/api/match`) e redireciona o navegador para o próprio app (`?demo=…&as=…&invite=…#match`), que mostra o carregamento e a tela de resultado. O cálculo continua na API. No aceite, os dois participantes recebem o resultado por e-mail; na recusa, o remetente é avisado. Os endereços fictícios viram aliases do Gmail (`seuemail+marina@gmail.com`). O n8n precisa ser acessível pela Internet, como no n8n Cloud, para que os links do e-mail funcionem.
 
 ### Publicar na Vercel
 

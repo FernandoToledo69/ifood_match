@@ -37,6 +37,22 @@ type DialogState =
       guests: string
     }
 
+function readEmailLanding(): { user: MatchUserId; invite: string } | null {
+  const params = new URLSearchParams(window.location.search)
+  const user = params.get('as')
+  const invite = params.get('invite')
+  if ((user !== 'lucas' && user !== 'marina') || !invite) return null
+  params.delete('as')
+  params.delete('invite')
+  const search = params.toString()
+  window.history.replaceState(
+    null,
+    '',
+    `${window.location.pathname}${search ? `?${search}` : ''}#match`,
+  )
+  return { user, invite }
+}
+
 function ReservationForm({
   restaurant,
   onConfirm,
@@ -112,7 +128,10 @@ export default function App() {
   const [rated, setRated] = useState(false)
   const [searchDining, setSearchDining] = useState(false)
   const [announcement, setAnnouncement] = useState('')
-  const [currentUser, setCurrentUser] = useState<MatchUserId>('lucas')
+  const [emailLanding] = useState(readEmailLanding)
+  const [currentUser, setCurrentUser] = useState<MatchUserId>(
+    emailLanding?.user ?? 'lucas',
+  )
   const [repository] = useState(createMatchRepository)
   const snapshot = useSyncExternalStore(
     repository.subscribe,
@@ -120,8 +139,11 @@ export default function App() {
   )
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
-  const [requestedInvite, setRequestedInvite] = useState<{ id: string } | null>(
-    null,
+  const [requestedInvite, setRequestedInvite] = useState<{
+    id: string
+    analyze?: boolean
+  } | null>(() =>
+    emailLanding ? { id: emailLanding.invite, analyze: true } : null,
   )
   const favorites = favoritesByUser[currentUser]
   const allRestaurants = [

@@ -220,7 +220,7 @@ describe('protótipo gastronômico', () => {
         within(inbox).getByRole('button', { name: 'Aceitar convite' }),
       )
     })
-    act(() => vi.advanceTimersByTime(1800))
+    act(() => vi.advanceTimersByTime(5000))
     vi.useRealTimers()
     expect(
       screen.getByRole('img', {
@@ -250,7 +250,7 @@ describe('protótipo gastronômico', () => {
         name: 'Estamos analisando os gostos de vocês...',
       }),
     ).toBeVisible()
-    act(() => vi.advanceTimersByTime(1800))
+    act(() => vi.advanceTimersByTime(5000))
     vi.useRealTimers()
     expect(
       screen.getByRole('img', {
@@ -318,7 +318,7 @@ describe('protótipo gastronômico', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Recusar convite' }))
     })
-    act(() => vi.advanceTimersByTime(3000))
+    act(() => vi.advanceTimersByTime(5000))
     expect(
       screen.getByRole('heading', { name: 'Convite recusado' }),
     ).toBeVisible()
@@ -374,6 +374,38 @@ describe('protótipo gastronômico', () => {
       }),
     ).toBeVisible()
     expect(repository.getSnapshot().data?.matches).toHaveLength(1)
+  })
+
+  it('abre o link do e-mail com carregamento antes do resultado', async () => {
+    const repository = createLocalMatchRepository()
+    const invitation = await repository.sendInvite('lucas', 'marina')
+    await repository.respond(invitation.id, 'marina', 'accepted')
+    window.history.replaceState(
+      null,
+      '',
+      `/?as=marina&invite=${invitation.id}#match`,
+    )
+    vi.useFakeTimers()
+    render(<App />)
+    expect(window.location.search).toBe('')
+    expect(screen.getByLabelText('Perfil em uso')).toHaveValue('marina')
+    expect(
+      screen.getByRole('heading', {
+        name: 'Estamos analisando os gostos de vocês...',
+      }),
+    ).toBeVisible()
+    act(() => vi.advanceTimersByTime(2900))
+    expect(
+      screen.queryByRole('img', {
+        name: '64% de compatibilidade gastronômica simulada',
+      }),
+    ).not.toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(2100))
+    expect(
+      screen.getByRole('img', {
+        name: '64% de compatibilidade gastronômica simulada',
+      }),
+    ).toBeVisible()
   })
 
   it('recebe notificações e atualizações automáticas fora da página Match', async () => {

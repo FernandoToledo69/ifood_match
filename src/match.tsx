@@ -93,7 +93,7 @@ export function MatchExperience({
   data: DemoDatabase | null
   mode: 'local' | 'supabase'
   busy: boolean
-  requestedInvite: { id: string } | null
+  requestedInvite: { id: string; analyze?: boolean } | null
   onSend: (to: MatchUserId) => Promise<MatchInvite | null>
   onRespond: (
     id: string,
@@ -104,8 +104,14 @@ export function MatchExperience({
   shareUrl?: string | null
 }) {
   const [draft, setDraft] = useState<'auto' | 'intro' | 'create'>('auto')
-  const [selectedInviteId, setSelectedInviteId] = useState<string | null>(null)
-  const [analyzingId, setAnalyzingId] = useState<string | null>(null)
+  // Links vindos do e-mail (n8n) abrem direto na análise do convite respondido.
+  const [selectedInviteId, setSelectedInviteId] = useState<string | null>(
+    () => (requestedInvite?.analyze ? requestedInvite.id : null),
+  )
+  const [analyzingId, setAnalyzingId] = useState<string | null>(() =>
+    requestedInvite?.analyze ? requestedInvite.id : null,
+  )
+  const previousUser = useRef(currentUser)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<MatchUserId | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -130,9 +136,15 @@ export function MatchExperience({
   )
   const invite =
     invites.find((i) => i.id === selectedInviteId) ?? pending ?? invites[0]
+  const analyzingUnloaded = Boolean(analyzingId) && !invite
   const pair = invite
     ? { first: matchUsers[invite.from], second: matchUsers[invite.to] }
-    : null
+    : analyzingUnloaded
+      ? {
+          first: matchUsers[currentUser === 'lucas' ? 'marina' : 'lucas'],
+          second: matchUsers[currentUser],
+        }
+      : null
   const received = invite?.status === 'pending' && invite.to === currentUser
   const saved = data?.matches.find((m) => m.inviteId === invite?.id)
   const recommended =
@@ -160,7 +172,9 @@ export function MatchExperience({
   const stage =
     draft !== 'auto'
       ? draft
-      : !invite
+      : analyzingUnloaded
+        ? 'analyzing'
+        : !invite
         ? 'intro'
         : analyzingId === invite.id
           ? 'analyzing'
@@ -171,6 +185,8 @@ export function MatchExperience({
               : 'declined'
 
   useEffect(() => {
+    if (previousUser.current === currentUser) return
+    previousUser.current = currentUser
     setSelected(null)
     setQuery('')
     setSelectedInviteId(null)
@@ -200,7 +216,8 @@ export function MatchExperience({
 
   useEffect(() => {
     if (!analyzingId) return
-    const timer = window.setTimeout(() => setAnalyzingId(null), 1800)
+    const delay = 3000 + Math.floor(Math.random() * 2001)
+    const timer = window.setTimeout(() => setAnalyzingId(null), delay)
     return () => window.clearTimeout(timer)
   }, [analyzingId])
 
@@ -214,9 +231,10 @@ export function MatchExperience({
     const accepted = await onRespond(id, 'accepted')
     if (accepted) setAnalyzingId(accepted.id)
   }
-  const rejectFromEmail = (id: string) => {
+  const rejectFromEmail = async (id: string) => {
     focusInvite(id)
-    void onRespond(id, 'rejected')
+    const rejected = await onRespond(id, 'rejected')
+    if (rejected) setAnalyzingId(rejected.id)
   }
   const copyShareUrl = async () => {
     if (!shareUrl) return
@@ -293,7 +311,7 @@ export function MatchExperience({
           inbox={inbox}
           busy={busy}
           onAccept={(id) => void acceptFromEmail(id)}
-          onReject={rejectFromEmail}
+          onReject={(id) => void rejectFromEmail(id)}
           onView={focusInvite}
           onClose={() => setInboxOpen(false)}
         />
@@ -600,8 +618,9 @@ export function MatchExperience({
                 <button
                   className="button secondary"
                   disabled={busy}
-                  onClick={() => {
-                    void onRespond(invite.id, 'rejected')
+                  onClick={async () => {
+                    const rejected = await onRespond(invite.id, 'rejected')
+                    if (rejected) setAnalyzingId(rejected.id)
                   }}
                 >
                   Recusar convite
@@ -668,20 +687,28 @@ export function MatchExperience({
             <SparkleIcon size={33} />
           </div>
           <h1 ref={heading} tabIndex={-1} aria-live="polite">
-            Estamos analisando os gostos de vocês...
+            {invite?.status === 'rejected'
+              ? 'Registrando sua resposta...'
+              : 'Estamos analisando os gostos de vocês...'}
           </h1>
           <p>
-            Compatibilidade calculada com preferências e avaliações fictícias. O
-            aceite já foi salvo.
+            {invite?.status === 'rejected'
+              ? `A recusa foi salva e ${pair.first.name} será avisado.`
+              : 'Compatibilidade calculada com preferências e avaliações fictícias. O aceite já foi salvo.'}
           </p>
           <div className="match-loading-cards" aria-hidden="true">
             <span />
             <span />
             <span />
           </div>
-          <button className="text-button" onClick={() => setAnalyzingId(null)}>
-            Ver resultado agora
-          </button>
+          {invite && (
+            <button
+              className="text-button"
+              onClick={() => setAnalyzingId(null)}
+            >
+              {invite.status === 'rejected' ? 'Continuar' : 'Ver resultado agora'}
+            </button>
+          )}
         </section>
       )}
 
