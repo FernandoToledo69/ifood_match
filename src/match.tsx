@@ -27,7 +27,80 @@ import {
   type MatchInvite,
 } from './match-model'
 import { MatchInbox, useInbox } from './match-inbox'
+import {
+  buildExplanationFacts,
+  fallbackExplanation,
+  type MatchExplanation,
+} from './match-explain'
 import './match.css'
+
+function MatchExplanationCard({
+  first,
+  second,
+  data,
+}: {
+  first: MatchUserId
+  second: MatchUserId
+  data: DemoDatabase
+}) {
+  const [explanation, setExplanation] = useState<MatchExplanation | null>(null)
+  useEffect(() => {
+    const facts = buildExplanationFacts(first, second, data)
+    if (!facts) return
+    let cancelled = false
+    setExplanation(null)
+    const fallback = (): MatchExplanation => ({
+      text: fallbackExplanation(facts),
+      source: 'fallback',
+    })
+    fetch('/api/explain', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ first, second }),
+    })
+      .then((response) =>
+        response.ok ? (response.json() as Promise<MatchExplanation>) : null,
+      )
+      .catch(() => null)
+      .then((value) => {
+        if (!cancelled) setExplanation(value?.text ? value : fallback())
+      })
+    return () => {
+      cancelled = true
+    }
+    // Preferências são fixas por usuário; atualizações em tempo real do banco
+    // não devem gerar novas chamadas à IA.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [first, second])
+
+  if (!buildExplanationFacts(first, second, data)) return null
+  return (
+    <section
+      className="match-explanation"
+      aria-live="polite"
+      aria-busy={!explanation}
+    >
+      <header>
+        <SparkleIcon size={18} weight="fill" />
+        <h2>Por que esse match?</h2>
+        {explanation && (
+          <span className="match-explanation-badge">
+            {explanation.source === 'ai'
+              ? 'Gerado por IA'
+              : 'Resumo automático'}
+          </span>
+        )}
+      </header>
+      {explanation ? (
+        <p>{explanation.text}</p>
+      ) : (
+        <p className="match-explanation-loading">
+          Analisando os gostos de vocês…
+        </p>
+      )}
+    </section>
+  )
+}
 
 export function MatchAvatar({ user }: { user: MatchUser }) {
   return (
@@ -105,8 +178,8 @@ export function MatchExperience({
 }) {
   const [draft, setDraft] = useState<'auto' | 'intro' | 'create'>('auto')
   // Links vindos do e-mail (n8n) abrem direto na análise do convite respondido.
-  const [selectedInviteId, setSelectedInviteId] = useState<string | null>(
-    () => (requestedInvite?.analyze ? requestedInvite.id : null),
+  const [selectedInviteId, setSelectedInviteId] = useState<string | null>(() =>
+    requestedInvite?.analyze ? requestedInvite.id : null,
   )
   const [analyzingId, setAnalyzingId] = useState<string | null>(() =>
     requestedInvite?.analyze ? requestedInvite.id : null,
@@ -175,14 +248,14 @@ export function MatchExperience({
       : analyzingUnloaded
         ? 'analyzing'
         : !invite
-        ? 'intro'
-        : analyzingId === invite.id
-          ? 'analyzing'
-          : invite.status === 'pending'
-            ? 'pending'
-            : invite.status === 'accepted'
-              ? 'result'
-              : 'declined'
+          ? 'intro'
+          : analyzingId === invite.id
+            ? 'analyzing'
+            : invite.status === 'pending'
+              ? 'pending'
+              : invite.status === 'accepted'
+                ? 'result'
+                : 'declined'
 
   useEffect(() => {
     if (previousUser.current === currentUser) return
@@ -743,7 +816,9 @@ export function MatchExperience({
               className="text-button"
               onClick={() => setAnalyzingId(null)}
             >
-              {invite.status === 'rejected' ? 'Continuar' : 'Ver resultado agora'}
+              {invite.status === 'rejected'
+                ? 'Continuar'
+                : 'Ver resultado agora'}
             </button>
           )}
         </section>
@@ -809,6 +884,11 @@ export function MatchExperience({
                   </p>
                 </div>
               </section>
+              <MatchExplanationCard
+                first={pair.first.id}
+                second={pair.second.id}
+                data={data}
+              />
               <details className="match-calculation">
                 <summary>Como calculamos esta compatibilidade?</summary>
                 <p>

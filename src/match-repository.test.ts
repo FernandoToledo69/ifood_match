@@ -233,3 +233,18 @@ it('reaproveita a sessão salva e permite compartilhá-la pelo parâmetro demo',
   expect(getDemoSession(storage, `?demo=${SESSION}`)).toBe(SESSION)
   expect(getDemoSession(storage, '?demo=invalido')).toBe(SESSION)
 })
+
+it('não fica preso em carregamento quando a inscrição é refeita durante a requisição', async () => {
+  let release!: () => void
+  const firstCall = new Promise<void>((resolve) => (release = resolve))
+  const fetchMock = vi.fn(async () => {
+    if (fetchMock.mock.calls.length === 1) await firstCall
+    return new Response(JSON.stringify(seedDatabase()), { status: 200 })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  const repository = createHttpMatchRepository({ session: SESSION })
+  repository.subscribe(() => {})()
+  subscriptions.push(repository.subscribe(() => {}))
+  release()
+  await vi.waitFor(() => expect(repository.getSnapshot().loading).toBe(false))
+})

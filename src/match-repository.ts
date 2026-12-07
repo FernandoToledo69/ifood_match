@@ -279,9 +279,7 @@ export function createHttpMatchRepository({
   }
   const request = async (body?: unknown): Promise<unknown> => {
     const response = await fetch(
-      body
-        ? '/api/match'
-        : `/api/match?session=${encodeURIComponent(session)}`,
+      body ? '/api/match' : `/api/match?session=${encodeURIComponent(session)}`,
       {
         method: body ? 'POST' : 'GET',
         headers: { 'Content-Type': 'application/json', 'X-Match-Demo': '1' },
@@ -322,6 +320,9 @@ export function createHttpMatchRepository({
     } finally {
       inFlight = false
       if (current === generation) schedule()
+      // Uma nova inscrição ocorreu durante a requisição (ex.: StrictMode):
+      // busca de novo em vez de ficar presa em "carregando".
+      else if (listeners.size) void poll()
     }
   }
   const wake = () => {

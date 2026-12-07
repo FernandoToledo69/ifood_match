@@ -76,11 +76,20 @@ O botão **E-mail**, na barra do Match, abre a caixa de entrada do perfil em uso
 
 `n8n/ifood-match-convite.json` é um workflow importável. Um Database Webhook do Supabase (INSERT em `demo_invites`) aciona o n8n, que envia o convite por e-mail com links de aceite e recusa, aguarda o clique por até 24 horas, registra a resposta na API publicada (`/api/match`) e redireciona o navegador para o próprio app (`?demo=…&as=…&invite=…#match`), que mostra o carregamento e a tela de resultado. O cálculo continua na API. No aceite, os dois participantes recebem o resultado por e-mail; na recusa, o remetente é avisado. Os endereços fictícios viram aliases do Gmail (`seuemail+marina@gmail.com`). O n8n precisa ser acessível pela Internet, como no n8n Cloud, para que os links do e-mail funcionem.
 
+### Explicação do match com IA
+
+Na tela de resultado, o card **Por que esse match?** explica em até 2 frases por que o restaurante mais bem ranqueado combina com os dois. O algoritmo determinístico escolhe o restaurante; a IA (Llama via Groq) só redige a explicação.
+
+- O navegador envia apenas os IDs (`lucas`/`marina`) para `/api/explain`. O servidor recalcula os fatos com `src/match-model.ts`, monta o prompt (`src/match-explain.ts`) e chama o Groq com timeout de 6 segundos.
+- A resposta só é aceita se tiver até 320 caracteres, citar o restaurante escolhido, não citar outros restaurantes e não inventar preços. Caso contrário, ou sem chave, ou com erro na API, o app usa um resumo automático montado por template. O selo do card indica **Gerado por IA** ou **Resumo automático**.
+- Para ativar, defina `GROQ_API_KEY` (crie gratuitamente em [console.groq.com/keys](https://console.groq.com/keys)) no `.env` e na Vercel. `GROQ_MODEL` é opcional (padrão `openai/gpt-oss-20b`).
+- Proteção de cota: como os fatos são recalculados no servidor, o mesmo prompt reaproveita a resposta da IA por 24 horas (falhas ficam em cache por 1 minuto), e chamadas novas ao Groq são limitadas por minuto (`EXPLAIN_AI_MAX_CALLS_PER_MINUTE`, padrão 10). Acima do limite, o app usa o resumo automático. O controle fica em memória de cada instância serverless; em produção, o ideal é um store compartilhado (Redis/KV) e um teto de gastos no console do Groq.
+
 ### Publicar na Vercel
 
 1. Importe o projeto na Vercel. `vercel.json` já define Vite, `npm run build` e a pasta `dist`.
-2. Em **Settings → Environment Variables**, cadastre `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `VITE_MATCH_PROVIDER=supabase`.
-3. Faça o deploy. A função `api/match.ts` usa `server/match-handler.ts`; a chave fica somente no servidor.
+2. Em **Settings → Environment Variables**, cadastre `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_MATCH_PROVIDER=supabase` e, opcionalmente, `GROQ_API_KEY`.
+3. Faça o deploy. A função `api/match.ts` usa `server/match-handler.ts` e `api/explain.ts` usa `server/explain-handler.ts`; as chaves ficam somente no servidor.
 
 A API aceita apenas Lucas e Marina fictícios, exige o cabeçalho `X-Match-Demo` e recusa outras origens. Não use dados reais. Uma implantação real exige autenticação e autorização dos participantes.
 

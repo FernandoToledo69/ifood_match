@@ -494,6 +494,53 @@ button.match-user-card:hover {
   font-size: 12px;
   margin: 18px auto 0;
 }
+.match-explanation {
+  margin: 24px 0 8px;
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fff5f7, #fff);
+  border: 1px solid #ffd6df;
+}
+.match-explanation header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--red);
+  flex-wrap: wrap;
+}
+.match-explanation h2 {
+  font-size: 16px;
+  margin: 0;
+  color: #1f1f1f;
+}
+.match-explanation-badge {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ffe2e8;
+  color: var(--red-dark);
+}
+.match-explanation p {
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #333;
+}
+.match-explanation-loading {
+  animation: match-explanation-pulse 1.2s ease-in-out infinite;
+}
+@keyframes match-explanation-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .match-explanation-loading {
+    animation: none;
+  }
+}
 .match-calculation {
   border-bottom: 1px solid var(--line);
   padding: 20px 0;
@@ -847,7 +894,9 @@ button.match-user-card:hover {
   background: #fff;
   font-size: 13px;
   font-weight: 600;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
 }
 .match-inbox-toggle:hover,
 .match-inbox-toggle.active {
