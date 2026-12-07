@@ -50,9 +50,9 @@ insert into public.demo_users values
   ('lucas','Lucas','lucas@ifoodmatch.demo'),('marina','Marina','marina@ifoodmatch.demo')
 on conflict do nothing;
 insert into public.demo_preferences values
-  ('lucas','Italiana',5),('lucas','Japonesa',4),('lucas','Hambúrguer',3),('lucas','Nordestina',5),('lucas','Vegetariana',2),
-  ('marina','Italiana',5),('marina','Japonesa',2),('marina','Hambúrguer',5),('marina','Nordestina',4),('marina','Vegetariana',5)
-on conflict do nothing;
+  ('lucas','Italiana',5),('lucas','Japonesa',5),('lucas','Hambúrguer',4),('lucas','Nordestina',5),('lucas','Vegetariana',2),
+  ('marina','Italiana',5),('marina','Japonesa',4),('marina','Hambúrguer',4),('marina','Nordestina',5),('marina','Vegetariana',2)
+on conflict (user_id,category) do update set rating=excluded.rating;
 insert into public.demo_restaurants values
   ('match-pasta','Italiana',4.9,'{"id":"match-pasta","name":"La Pasta","category":"Italiana","image":"pasta","rating":4.9,"price":82,"distance":"1,3 km","dining":true,"deliveryTime":"30-40 min","deliveryFee":0,"description":"Massas frescas e receitas italianas em uma cantina fictícia para compartilhar."}'),
   ('match-nordestina','Nordestina',4.8,'{"id":"match-nordestina","name":"Casa Nordestina","category":"Nordestina","image":"quintal","rating":4.8,"price":64,"distance":"0,9 km","dining":true,"deliveryTime":"30-45 min","deliveryFee":0,"description":"Baião de dois e hospitalidade à mesa. Restaurante fictício inspirado na cozinha do Nordeste."}'),

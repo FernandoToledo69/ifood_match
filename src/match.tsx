@@ -877,10 +877,16 @@ export function MatchExperience({
                       </span>
                     </div>
                   </div>
-                  <p>
-                    Uma combinação de sabores,
-                    <br />
-                    não de relacionamentos.
+                  <p className="match-score-message">
+                    {result.compatibility >= 90 ? (
+                      'Uau, que combinação, hein?!! Parece que vocês amam comer bem. Tão bem que combinam nas escolhas! Vamos marcar o rolê?'
+                    ) : (
+                      <>
+                        Uma combinação de sabores,
+                        <br />
+                        não de relacionamentos.
+                      </>
+                    )}
                   </p>
                 </div>
               </section>

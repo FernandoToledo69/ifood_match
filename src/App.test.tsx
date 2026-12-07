@@ -224,7 +224,7 @@ describe('protótipo gastronômico', () => {
     vi.useRealTimers()
     expect(
       screen.getByRole('img', {
-        name: '64% de compatibilidade gastronômica simulada',
+        name: '92% de compatibilidade gastronômica simulada',
       }),
     ).toBeVisible()
     expect(
@@ -254,8 +254,11 @@ describe('protótipo gastronômico', () => {
     vi.useRealTimers()
     expect(
       screen.getByRole('img', {
-        name: '64% de compatibilidade gastronômica simulada',
+        name: '92% de compatibilidade gastronômica simulada',
       }),
+    ).toBeVisible()
+    expect(
+      screen.getByText(/Uau, que combinação, hein\?!! .* Vamos marcar o rolê\?/),
     ).toBeVisible()
     for (const name of ['La Pasta', 'Casa Nordestina', 'Burger House']) {
       expect(screen.getByRole('button', { name: `Ver ${name}` })).toBeVisible()
@@ -295,7 +298,7 @@ describe('protótipo gastronômico', () => {
     fireEvent(window, new HashChangeEvent('hashchange'))
     expect(
       screen.getByRole('img', {
-        name: '64% de compatibilidade gastronômica simulada',
+        name: '92% de compatibilidade gastronômica simulada',
       }),
     ).toBeVisible()
     await user.click(
@@ -346,7 +349,7 @@ describe('protótipo gastronômico', () => {
       (p) => p.userId === 'lucas' && p.category === 'Italiana',
     )!.rating = 1
     const result = getMatchResult('lucas', 'marina', database)
-    expect(result.compatibility).toBe(47)
+    expect(result.compatibility).toBe(75)
     expect(
       result.recommendations.map(
         (r) =>
@@ -364,13 +367,13 @@ describe('protótipo gastronômico', () => {
     openRoute('match')
     expect(
       screen.getByRole('img', {
-        name: '64% de compatibilidade gastronômica simulada',
+        name: '92% de compatibilidade gastronômica simulada',
       }),
     ).toBeVisible()
     await user.selectOptions(screen.getByLabelText('Perfil em uso'), 'marina')
     expect(
       screen.getByRole('img', {
-        name: '64% de compatibilidade gastronômica simulada',
+        name: '92% de compatibilidade gastronômica simulada',
       }),
     ).toBeVisible()
     expect(repository.getSnapshot().data?.matches).toHaveLength(1)
@@ -397,13 +400,13 @@ describe('protótipo gastronômico', () => {
     act(() => vi.advanceTimersByTime(2900))
     expect(
       screen.queryByRole('img', {
-        name: '64% de compatibilidade gastronômica simulada',
+        name: '92% de compatibilidade gastronômica simulada',
       }),
     ).not.toBeInTheDocument()
     act(() => vi.advanceTimersByTime(2100))
     expect(
       screen.getByRole('img', {
-        name: '64% de compatibilidade gastronômica simulada',
+        name: '92% de compatibilidade gastronômica simulada',
       }),
     ).toBeVisible()
   })
@@ -424,7 +427,7 @@ describe('protótipo gastronômico', () => {
     act(() => vi.advanceTimersByTime(5000))
     expect(
       screen.getByRole('img', {
-        name: '64% de compatibilidade gastronômica simulada',
+        name: '92% de compatibilidade gastronômica simulada',
       }),
     ).toBeVisible()
   })
@@ -459,7 +462,7 @@ describe('protótipo gastronômico', () => {
     })
     expect(
       screen.getByRole('img', {
-        name: '64% de compatibilidade gastronômica simulada',
+        name: '92% de compatibilidade gastronômica simulada',
       }),
     ).toBeVisible()
   })

@@ -37,15 +37,15 @@ export const matchUsers: Record<MatchUserId, MatchUser> = {
 
 export const matchPreferences: Preference[] = [
   { userId: 'lucas', category: 'Italiana', rating: 5 },
-  { userId: 'lucas', category: 'Japonesa', rating: 4 },
-  { userId: 'lucas', category: 'Hambúrguer', rating: 3 },
+  { userId: 'lucas', category: 'Japonesa', rating: 5 },
+  { userId: 'lucas', category: 'Hambúrguer', rating: 4 },
   { userId: 'lucas', category: 'Nordestina', rating: 5 },
   { userId: 'lucas', category: 'Vegetariana', rating: 2 },
   { userId: 'marina', category: 'Italiana', rating: 5 },
-  { userId: 'marina', category: 'Japonesa', rating: 2 },
-  { userId: 'marina', category: 'Hambúrguer', rating: 5 },
-  { userId: 'marina', category: 'Nordestina', rating: 4 },
-  { userId: 'marina', category: 'Vegetariana', rating: 5 },
+  { userId: 'marina', category: 'Japonesa', rating: 4 },
+  { userId: 'marina', category: 'Hambúrguer', rating: 4 },
+  { userId: 'marina', category: 'Nordestina', rating: 5 },
+  { userId: 'marina', category: 'Vegetariana', rating: 2 },
 ]
 
 export const matchRestaurants: (Restaurant & { category: MatchCuisine })[] = [

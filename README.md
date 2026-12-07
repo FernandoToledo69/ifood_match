@@ -34,10 +34,10 @@ O envio salva `pending` e notifica automaticamente o perfil destinatário, inclu
 | Categoria   | Lucas | Marina |
 | ----------- | ----: | -----: |
 | Italiana    |     5 |      5 |
-| Japonesa    |     4 |      2 |
-| Hambúrguer  |     3 |      5 |
-| Nordestina  |     5 |      4 |
-| Vegetariana |     2 |      5 |
+| Japonesa    |     5 |      4 |
+| Hambúrguer  |     4 |      4 |
+| Nordestina  |     5 |      5 |
+| Vegetariana |     2 |      2 |
 
 As notas são fictícias, de 1 a 5. O algoritmo `preferences-v1` usa:
 
@@ -45,7 +45,7 @@ As notas são fictícias, de 1 a 5. O algoritmo `preferences-v1` usa:
 - Afinidade mínima: `100 × soma dos menores valores por categoria / 25`, com peso de 20%.
 - Qualidade dos restaurantes elegíveis: avaliação média dividida por 5, em porcentagem, com peso de 10%.
 
-O resultado é arredondado e limitado a 0–100. Para esta matriz: similaridade 60%, afinidade 64%, avaliações 96%, resultado **64%**. Apenas categorias avaliadas com pelo menos 3/5 pelos dois são elegíveis: Italiana, Nordestina e Hambúrguer. Sem restaurantes elegíveis, o resultado é zero e nenhuma recomendação é inventada.
+O resultado é arredondado e limitado a 0–100. Para esta matriz: similaridade 95%, afinidade 80%, avaliações 96%, resultado **92%**. A partir de 90%, o resultado mostra a mensagem "Uau, que combinação, hein?!!". Apenas categorias avaliadas com pelo menos 3/5 pelos dois são elegíveis: Italiana, Japonesa, Hambúrguer e Nordestina (só as três com restaurante cadastrado entram no ranking). Sem restaurantes elegíveis, o resultado é zero e nenhuma recomendação é inventada.
 
 O ranking de cada restaurante usa 60% da preferência mínima, 25% da preferência média e 15% da avaliação, normalizadas para 0–100. Empates são ordenados pelo identificador. Cada recomendação salva a explicação com as notas de Lucas e Marina e a avaliação fictícia do restaurante. La Pasta, Casa Nordestina e Burger House ocupam as três posições neste conjunto.
 

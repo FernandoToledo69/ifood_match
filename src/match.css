@@ -494,6 +494,13 @@ button.match-user-card:hover {
   font-size: 12px;
   margin: 18px auto 0;
 }
+.match-score-panel .match-score-message {
+  max-width: 260px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--red);
+}
 .match-explanation {
   margin: 24px 0 8px;
   padding: 20px 22px;

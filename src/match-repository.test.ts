@@ -57,7 +57,7 @@ describe('Match persistente', () => {
     const restored = createLocalMatchRepository(storage).getSnapshot().data!
     expect(restored.invites[0].status).toBe('accepted')
     expect(restored.matches).toHaveLength(1)
-    expect(restored.matches[0].compatibility).toBe(64)
+    expect(restored.matches[0].compatibility).toBe(92)
     expect(restored.recommendations).toHaveLength(3)
     expect(
       restored.recommendations.every((r) =>
@@ -146,15 +146,20 @@ describe('Match persistente', () => {
       result.mutualPreference,
       Math.round(result.restaurantQuality),
       result.compatibility,
-    ]).toEqual([60, 64, 96, 64])
+    ]).toEqual([95, 80, 96, 92])
     expect(getMatchResult('marina', 'lucas', database).compatibility).toBe(
       result.compatibility,
     )
-    expect(result.shared).toEqual(['Italiana', 'Hambúrguer', 'Nordestina'])
+    expect(result.shared).toEqual([
+      'Italiana',
+      'Japonesa',
+      'Hambúrguer',
+      'Nordestina',
+    ])
     database.restaurants.forEach((r) => {
       r.rating = 0
     })
-    expect(getMatchResult('lucas', 'marina', database).compatibility).toBe(55)
+    expect(getMatchResult('lucas', 'marina', database).compatibility).toBe(83)
     database.preferences.forEach((p) => {
       p.rating = 1
     })
@@ -202,7 +207,7 @@ it('consulta o backend por sessão em polling e envia ações sem expor chaves',
   respondLocalInvite(updated, invitation.id, 'marina', 'accepted')
   responses.push(updated)
   await vi.advanceTimersByTimeAsync(1000)
-  expect(repository.getSnapshot().data?.matches[0].compatibility).toBe(64)
+  expect(repository.getSnapshot().data?.matches[0].compatibility).toBe(92)
 
   fetchMock.mockImplementationOnce(
     async () =>
