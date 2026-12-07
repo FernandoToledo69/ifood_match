@@ -74,7 +74,7 @@ O botão **E-mail**, na barra do Match, abre a caixa de entrada do perfil em uso
 
 ### Automação opcional com n8n
 
-`n8n/ifood-match-convite.json` é um workflow importável. Um Database Webhook do Supabase (INSERT em `demo_invites`) aciona o n8n, que envia o convite por e-mail com links de aceite e recusa, aguarda o clique por até 24 horas, registra a resposta na API publicada (`/api/match`) e redireciona o navegador para o próprio app (`?demo=…&as=…&invite=…#match`), que mostra o carregamento e a tela de resultado. O cálculo continua na API. No aceite, os dois participantes recebem o resultado por e-mail; na recusa, o remetente é avisado. Os endereços fictícios viram aliases do Gmail (`seuemail+marina@gmail.com`). O n8n precisa ser acessível pela Internet, como no n8n Cloud, para que os links do e-mail funcionem.
+`n8n/ifood-match-convite.json` é um workflow importável. Um Database Webhook do Supabase (INSERT em `demo_invites`) aciona o n8n, que envia o convite por e-mail com links de aceite e recusa, aguarda o clique por até 24 horas, registra a resposta na API publicada (`/api/match`) e redireciona o navegador para o próprio app (`?demo=…&as=…&invite=…#match`), que mostra o carregamento e a tela de resultado. O cálculo continua na API. No aceite, o nó **IA (Groq): Por que esse match?** chama `/api/explain` e o nó **Inserir explicação no e-mail** adiciona o card "Por que esse match?" ao e-mail de resultado, que os dois participantes recebem; se a API falhar, o e-mail é enviado sem o card. Na recusa, o remetente é avisado. Os endereços fictícios viram aliases do Gmail (`seuemail+marina@gmail.com`). O n8n precisa ser acessível pela Internet, como no n8n Cloud, para que os links do e-mail funcionem.
 
 ### Explicação do match com IA
 

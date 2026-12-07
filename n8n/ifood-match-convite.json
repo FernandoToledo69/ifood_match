@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## iFood Match — convite por e-mail\n\n1. Edite **Configuração** (base_email, app_url, only_session).\n2. Selecione as credenciais em **Supabase: novo convite** (Header Auth) e nos nós de e-mail (SMTP).\n3. Ative o workflow e copie a **Production URL** do webhook.\n4. No Supabase: Database → Webhooks → evento INSERT em `demo_invites`, POST para essa URL, com o mesmo header secreto.\n\nO cálculo do Match continua na API do app (`/api/match`). O n8n orquestra e-mails e respostas.",
+        "content": "## iFood Match — convite por e-mail\n\n1. Edite **Configuração** (base_email, app_url, only_session).\n2. Selecione as credenciais em **Supabase: novo convite** (Header Auth) e nos nós de e-mail (SMTP).\n3. Ative o workflow e copie a **Production URL** do webhook.\n4. No Supabase: Database → Webhooks → evento INSERT em `demo_invites`, POST para essa URL, com o mesmo header secreto.\n\nO cálculo do Match continua na API do app (`/api/match`). O n8n orquestra e-mails e respostas e, no aceite, aciona a IA (Groq) que explica o match no e-mail de resultado.",
         "height": 300,
         "width": 420
       },
@@ -303,6 +303,47 @@
     },
     {
       "parameters": {
+        "method": "POST",
+        "url": "={{ $json.app_url }}/api/explain",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ first: $json.from_id, second: $json.to_id }) }}",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "a903c8c7-da65-4335-9e2a-f9868d97b1aa",
+      "name": "IA (Groq): Por que esse match?",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2660,
+        -260
+      ],
+      "notes": "Gera a explicação do match com IA (Groq) pela API do app, que aplica o prompt v3, valida a resposta e usa o resumo automático se a IA falhar.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Qual e-mail enviar?').first().json;\nconst res = $input.first().json;\nconst ai = res.statusCode === 200 && res.body?.text ? res.body : null;\nconst esc = (s) => String(s).replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' })[c]);\nif (!ai) return [{ json: { ...r, explanation_source: 'unavailable' } }];\nconst label = ai.source === 'ai' ? '✨ Gerado por IA' : 'Resumo automático';\nconst block = `<div style=\"margin:20px 0;padding:16px 18px;border-radius:12px;background:#fff5f7;border:1px solid #ffd6df\">\n<p style=\"margin:0 0 6px;font-weight:700;color:#ea1d2c\">Por que esse match? <span style=\"font-size:11px;font-weight:600;background:#ffe2e8;color:#a50f1c;padding:2px 8px;border-radius:999px;margin-left:6px\">${label}</span></p>\n<p style=\"margin:0;line-height:1.5\">${esc(ai.text)}</p></div>`;\nconst marker = '<h3>Restaurantes recomendados para vocês</h3>';\nconst result_html = r.result_html.includes(marker) ? r.result_html.replace(marker, block + marker) : r.result_html + block;\nreturn [{ json: { ...r, result_html, explanation: ai.text, explanation_source: ai.source } }];"
+      },
+      "id": "8270073c-524f-47a6-950f-13e0e8e596e5",
+      "name": "Inserir explicação no e-mail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        -260
+      ]
+    },
+    {
+      "parameters": {
         "jsCode": "const r = $input.first().json;\nreturn [\n  { json: { ...r, recipient: r.from_inbox } },\n  { json: { ...r, recipient: r.to_inbox } },\n];"
       },
       "id": "b810976a-493f-4014-8c2c-e63ea7a9fe0c",
@@ -310,7 +351,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2660,
+        3100,
         -260
       ]
     },
@@ -330,7 +371,7 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        2880,
+        3320,
         -260
       ],
       "credentials": {
@@ -373,6 +414,22 @@
       "position": [
         2660,
         120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🤖 IA no fluxo\n\n**IA (Groq): Por que esse match?** chama `/api/explain`. O algoritmo escolhe o restaurante; a IA só explica.\n\nPrompt v3 + validação (restaurante certo, sem preço inventado, até 320 caracteres). Se a IA falhar, entra o resumo automático e o e-mail sai mesmo assim.",
+        "height": 240,
+        "width": 440,
+        "color": 5
+      },
+      "id": "86ecad1b-8220-44ab-984a-c91a306ef0e9",
+      "name": "Nota: IA",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2620,
+        -560
       ]
     }
   ],
@@ -520,7 +577,7 @@
       "main": [
         [
           {
-            "node": "Os dois participantes",
+            "node": "IA (Groq): Por que esse match?",
             "type": "main",
             "index": 0
           }
@@ -546,6 +603,28 @@
         [
           {
             "node": "E-mail de resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA (Groq): Por que esse match?": {
+      "main": [
+        [
+          {
+            "node": "Inserir explicação no e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inserir explicação no e-mail": {
+      "main": [
+        [
+          {
+            "node": "Os dois participantes",
             "type": "main",
             "index": 0
           }
